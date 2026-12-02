@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getDashboardSession, listRsvps, signInToDashboard, signOutOfDashboard } from './supabase.js';
+import { listRsvps } from './supabase.js';
 
 function csvCell(value) {
   const text = String(value ?? '');
@@ -26,11 +26,9 @@ function formatDate(value) {
 }
 
 export default function Dashboard() {
-  const [status, setStatus] = useState('checking');
+  const [status, setStatus] = useState('loading');
   const [rows, setRows] = useState([]);
   const [error, setError] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
 
   async function loadRows() {
     setStatus('loading');
@@ -45,45 +43,8 @@ export default function Dashboard() {
   }
 
   useEffect(() => {
-    let active = true;
-    getDashboardSession().then(session => {
-      if (!active) return;
-      if (session) loadRows();
-      else setStatus('signed-out');
-    }).catch(sessionError => {
-      if (!active) return;
-      setError(sessionError.message);
-      setStatus('error');
-    });
-    return () => { active = false; };
+    loadRows();
   }, []);
-
-  async function handleSignIn(event) {
-    event.preventDefault();
-    setStatus('signing-in');
-    setError('');
-    try {
-      await signInToDashboard(email, password);
-      setPassword('');
-      await loadRows();
-    } catch (signInError) {
-      setError(signInError.message);
-      setStatus('signed-out');
-    }
-  }
-
-  async function handleSignOut() {
-    try {
-      await signOutOfDashboard();
-      setRows([]);
-      setStatus('signed-out');
-      setError('');
-    } catch (signOutError) {
-      setError(signOutError.message);
-    }
-  }
-
-  const signedOut = status === 'signed-out' || status === 'signing-in';
   const attending = rows.filter(row => row.attending).length;
 
   return (
@@ -91,9 +52,7 @@ export default function Dashboard() {
       <header className="dashboard-header">
         <div className="container dashboard-header-inner">
           <a href="/" aria-label="Axis Bank Start-Up Social home"><img src="/axis-logo.png" width="349" height="96" alt="Axis Bank" /></a>
-          {status === 'ready' || status === 'loading' || status === 'error' ? <button type="button" onClick={handleSignOut}>Sign out</button> : null}
         </div>
-
       </header>
 
       <main className="container dashboard-main">
@@ -109,22 +68,12 @@ export default function Dashboard() {
           </div>}
         </div>
 
-        {status === 'ready' && error && <p className="form-error" role="alert">{error}</p>}
-
-        {signedOut && <form className="dashboard-login" onSubmit={handleSignIn}>
-          <h2>Admin sign in</h2>
-          <label>Email<input type="email" autoComplete="username" required value={email} onChange={event => setEmail(event.target.value)} /></label>
-          <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} /></label>
-          {error && <p className="form-error" role="alert">{error}</p>}
-          <button className="btn btn-primary" type="submit" disabled={status === 'signing-in'}>{status === 'signing-in' ? 'Signing in…' : 'Sign in'}</button>
-        </form>}
-
-        {(status === 'checking' || status === 'loading') && <p role="status">Loading registrations…</p>}
+        {status === 'loading' && <p role="status">Loading registrations…</p>}
         {status === 'error' && <div role="alert"><p className="form-error">{error}</p><button type="button" onClick={loadRows}>Try again</button></div>}
 
         {status === 'ready' && <>
           <div className="dashboard-stats" aria-label="Registration totals">
-            <div><span>Total responses</span><strong>{rows.length}</strong></div>
+            <div><span>Visible responses</span><strong>{rows.length}</strong></div>
             <div><span>Attending</span><strong>{attending}</strong></div>
             <div><span>Not attending</span><strong>{rows.length - attending}</strong></div>
           </div>
@@ -135,7 +84,7 @@ export default function Dashboard() {
                 <td>{row.name}</td><td>{row.company}</td><td>{row.attending ? 'Yes' : 'No'}</td><td>{formatDate(row.created_at)}</td><td>{row.id}</td>
               </tr>)}</tbody>
             </table>
-          </div> : <p>No registrations yet.</p>}
+          </div> : <p>No registrations are visible. If responses exist in Supabase, check that this site's project allows public reads of the rsvps table.</p>}
         </>}
       </main>
     </div>

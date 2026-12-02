@@ -1,4 +1,4 @@
--- Run once in the Supabase SQL editor.
+-- Run in the Supabase SQL editor to set up or update the RSVP policies.
 create table if not exists public.rsvps (
   id uuid primary key default gen_random_uuid(),
   name text not null check (char_length(name) between 1 and 48),
@@ -9,7 +9,7 @@ create table if not exists public.rsvps (
 
 alter table public.rsvps enable row level security;
 
--- Visitors may add an RSVP. Signed-in dashboard admins may also submit one.
+-- Anyone may submit and view RSVPs, including through the public dashboard.
 drop policy if exists "Anyone can submit an RSVP" on public.rsvps;
 create policy "Anyone can submit an RSVP"
   on public.rsvps for insert
@@ -18,26 +18,11 @@ create policy "Anyone can submit an RSVP"
 
 grant insert on public.rsvps to anon;
 grant insert, select on public.rsvps to authenticated;
-
--- Add admin users by their Supabase Auth user ID in the SQL editor.
-create table if not exists public.dashboard_users (
-  user_id uuid primary key references auth.users(id) on delete cascade
-);
-
-alter table public.dashboard_users enable row level security;
-drop policy if exists "Admins can see their own access" on public.dashboard_users;
-create policy "Admins can see their own access"
-  on public.dashboard_users for select
-  to authenticated
-  using (user_id = (select auth.uid()));
-
-grant select on public.dashboard_users to authenticated;
+grant select on public.rsvps to anon;
 
 drop policy if exists "Dashboard admins can read RSVPs" on public.rsvps;
-create policy "Dashboard admins can read RSVPs"
+drop policy if exists "Anyone can view RSVPs" on public.rsvps;
+create policy "Anyone can view RSVPs"
   on public.rsvps for select
-  to authenticated
-  using (exists (
-    select 1 from public.dashboard_users
-    where user_id = (select auth.uid())
-  ));
+  to anon, authenticated
+  using (true);
